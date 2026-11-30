@@ -93,7 +93,7 @@ export function extractAspectRatio(asset) {
         asset.custom.input['firefly#inputModel'],
       );
       if (inputModel.aspectRatio) {
-        aspectRatio = parseFloat(inputModel.aspectRatio);
+        aspectRatio = Number.parseFloat(inputModel.aspectRatio);
       }
     } catch (err) {
       window.lana?.log(`Error parsing Firefly response: ${err}`, LANA_OPTIONS);
@@ -162,9 +162,9 @@ async function fetchFireflyAssets(categoryId, viewBtnLabel, cgenId, aiCreatedLab
 }
 
 const replaceRenditionUrl = (url, format, dimension, size) => url
-  .replace(/{format}/g, format)
-  .replace(/{dimension}/g, dimension)
-  .replace(/{size}/g, size);
+  .replaceAll('{format}', format)
+  .replaceAll('{dimension}', dimension)
+  .replaceAll('{size}', size);
 
 export function createFireflyURL(urn, assetType = 'image', cgenId = '') {
   const assetTypeParam = assetType === 'video' ? 'VideoGeneration' : 'ImageGeneration';
@@ -543,7 +543,7 @@ function loadFireflyImages(skeletonItems, assets = []) {
       createIntersectionObserver({
         el: item,
         callback: (element) => {
-          const index = parseInt(element.dataset.index, 10);
+          const index = Number.parseInt(element.dataset.index, 10);
           if (index >= 0 && index < assets.length) {
             buildAndProcessAssetItem(element, assets[index], locale);
           }
