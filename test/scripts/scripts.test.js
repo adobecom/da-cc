@@ -401,6 +401,12 @@ describe('MAS fragment preload locale', () => {
     ['/uk', 'GB', 'en_GB', 'GB'],
     ['/au', 'US', 'en_AU', 'US'],
     ['/fr', 'AU', 'fr_FR', 'AU'],
+    ['/el', undefined, 'el_GR', 'GR'],
+    ['/el', 'CY', 'el_GR', 'CY'],
+    ['/zh-hant', undefined, 'zh_TW', 'TW'],
+    ['/zh-hant', 'MO', 'zh_TW', 'MO'],
+    ['/ara', undefined, 'ar_SA', 'SA'],
+    ['/ara', 'DZ', 'ar_SA', 'DZ'],
   ].forEach(([prefix, market, locale, country]) => {
     it(`resolves ${locale}/${country} for prefix "${prefix}" and market ${market}`, () => {
       expect(utils.getMasLocale({ prefix }, market)).to.deep.equal({ locale, country });
