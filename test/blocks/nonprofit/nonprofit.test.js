@@ -760,7 +760,7 @@ describe('nonprofit - Personal details', () => {
     expect(submit.getAttribute('aria-disabled')).to.be.null;
   });
 
-  it('should highlight an email field with a malformed value, with no message', async () => {
+  it('should highlight an email field with a malformed value and show an error message', async () => {
     stepperStore.update({ step: 2, scenario: SCENARIOS.FOUND_IN_SEARCH });
 
     const firstName = document.querySelector('.np-input[name="firstName"]');
@@ -780,13 +780,19 @@ describe('nonprofit - Personal details', () => {
 
     expect(email.getAttribute('aria-invalid')).to.equal('true');
     expect(email.classList.contains('np-error')).to.be.true;
-    expect(document.querySelector('.np-field-error')).to.not.exist;
+
+    const emailError = document.getElementById(email.getAttribute('aria-describedby'));
+    expect(emailError).to.exist;
+    expect(emailError.hidden).to.be.false;
+    expect(emailError.textContent).to.not.be.empty;
 
     email.value = 'atest@email.com';
     email.dispatchEvent(new Event('input', { bubbles: true }));
 
     expect(email.getAttribute('aria-invalid')).to.be.null;
     expect(email.classList.contains('np-error')).to.be.false;
+    expect(emailError.hidden).to.be.true;
+    expect(emailError.textContent).to.equal('');
   });
 
   it('should submit completed form in found in search scenario', async () => {
