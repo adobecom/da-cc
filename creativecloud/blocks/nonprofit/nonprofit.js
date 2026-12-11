@@ -1042,6 +1042,14 @@ function renderPersonalData(containerTag, product) {
     window.mph['nonprofit-personal-data-disclaimer'],
   );
   const emailInput = emailTag.querySelector('input');
+  const emailErrorTag = createTag('span', {
+    id: 'np-field-email-error',
+    class: 'np-input-error-message',
+    'aria-live': 'polite',
+    hidden: 'hidden',
+  });
+  emailInput.setAttribute('aria-describedby', emailErrorTag.id);
+  emailInput.after(emailErrorTag);
   if (hasRenewalUrlParam() && nonprofitFormData.email) {
     emailInput.setAttribute('readonly', 'readonly');
     emailInput.classList.add('np-input-readonly');
@@ -1052,9 +1060,14 @@ function renderPersonalData(containerTag, product) {
     const isValid = emailInput.validity.valid && emailPattern.test(emailInput.value);
     if (!isValid && emailInput.value) {
       emailInput.setInvalid();
+      emailErrorTag.textContent = (window.mph['nonprofit-invalid-email-error'] || 'Enter a valid email address, for example name@example.com.');
+      emailErrorTag.hidden = false;
     } else if (isValid) {
       emailInput.clearInvalid();
+      emailErrorTag.textContent = '';
+      emailErrorTag.hidden = true;
     }
+
     return isValid;
   };
 
