@@ -858,7 +858,7 @@ function renderOrganizationDetails(containerTag) {
   const evidenceFileControl = evidenceNonProfitStatusTag.querySelector('.np-input-file');
   const evidenceLabelTag = evidenceNonProfitStatusTag.querySelector('.np-label');
   evidenceFileControl.setAttribute('role', 'button');
-  evidenceFileControl.setAttribute('aria-label', `Upload ${evidenceLabelTag.textContent}`);
+  evidenceFileControl.setAttribute('aria-label', window.mph['nonprofit-evidence-non-profit-status-placeholder']);
 
   const evidenceHelperText = createTag(
     'span',
