@@ -865,6 +865,102 @@ describe('nonprofit - Personal details', () => {
       'Could not send organization data: Error: An error title: A submission failure',
     );
   });
+
+  it('should flag only the email field when the API returns a root-level bad_request error for email', async () => {
+    sinon.stub(window, 'fetch');
+    sinon.stub(window.lana, 'log');
+
+    window.fetch.onCall(0).returns(
+      Promise.resolve({
+        json: () => Promise.resolve({ data: { validationInviteId: 'avalidationinviteid_0123' } }),
+        ok: true,
+      }),
+    );
+    window.fetch.onCall(1).returns(
+      Promise.resolve({
+        json: () => Promise.resolve({
+          code: 'bad_request',
+          message: 'One or more of the inputs were invalid',
+          title: 'Bad request',
+          reasons: ['body.email must be a valid email'],
+        }),
+        ok: false,
+      }),
+    );
+
+    stepperStore.update({ step: 2, scenario: SCENARIOS.FOUND_IN_SEARCH });
+
+    fillFields();
+
+    const submit = document.querySelector('input[type="submit"]');
+    submit.click();
+
+    await delay(500);
+
+    expect(stepperStore.data.step).to.equal(2);
+
+    const firstName = document.querySelector('.np-input[name="firstName"]');
+    const lastName = document.querySelector('.np-input[name="lastName"]');
+    const email = document.querySelector('.np-input[name="email"]');
+
+    expect(firstName.getAttribute('aria-invalid')).to.be.null;
+    expect(lastName.getAttribute('aria-invalid')).to.be.null;
+    expect(email.getAttribute('aria-invalid')).to.equal('true');
+    expect(document.activeElement).to.equal(email);
+
+    const emailError = document.getElementById(email.getAttribute('aria-describedby'));
+    expect(emailError.hidden).to.be.false;
+    expect(emailError.textContent).to.not.be.empty;
+  });
+
+  it('should flag only the firstName field when the API returns a nested bad_request error for firstName', async () => {
+    sinon.stub(window, 'fetch');
+    sinon.stub(window.lana, 'log');
+
+    window.fetch.onCall(0).returns(
+      Promise.resolve({
+        json: () => Promise.resolve({ data: { validationInviteId: 'avalidationinviteid_0123' } }),
+        ok: true,
+      }),
+    );
+    window.fetch.onCall(1).returns(
+      Promise.resolve({
+        json: () => Promise.resolve({
+          error: {
+            code: 'bad_request',
+            message: 'One or more of the inputs were invalid',
+            title: 'Bad request',
+            reasons: ['body.firstName is a required field'],
+          },
+        }),
+        ok: false,
+      }),
+    );
+
+    stepperStore.update({ step: 2, scenario: SCENARIOS.FOUND_IN_SEARCH });
+
+    fillFields();
+
+    const submit = document.querySelector('input[type="submit"]');
+    submit.click();
+
+    await delay(500);
+
+    expect(stepperStore.data.step).to.equal(2);
+
+    const firstName = document.querySelector('.np-input[name="firstName"]');
+    const lastName = document.querySelector('.np-input[name="lastName"]');
+    const email = document.querySelector('.np-input[name="email"]');
+
+    expect(firstName.getAttribute('aria-invalid')).to.equal('true');
+    expect(document.activeElement).to.equal(firstName);
+    expect(lastName.getAttribute('aria-invalid')).to.be.null;
+    expect(email.getAttribute('aria-invalid')).to.be.null;
+
+    const emailError = document.getElementById(email.getAttribute('aria-describedby'));
+    expect(emailError.hidden).to.be.true;
+    expect(emailError.textContent).to.equal('');
+  });
 });
 
 describe('nonprofit - Lingo fallback for base and sub-regions', () => {
