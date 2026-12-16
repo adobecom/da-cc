@@ -1092,7 +1092,22 @@ function renderPersonalData(containerTag, product) {
     emailErrorTag.hidden = true;
   };
 
+  let goodstackInvalidEmailValue = null;
+
+  const markEmailInvalidFromApi = () => {
+    goodstackInvalidEmailValue = emailInput.value;
+    setEmailInvalid();
+  };
+
   const validateEmail = () => {
+    if (goodstackInvalidEmailValue !== null) {
+      if (emailInput.value === goodstackInvalidEmailValue) {
+        setEmailInvalid();
+        return false;
+      }
+      goodstackInvalidEmailValue = null;
+    }
+
     const isValid = emailInput.validity.valid && emailPattern.test(emailInput.value);
     if (!isValid && emailInput.value) {
       setEmailInvalid();
@@ -1118,7 +1133,7 @@ function renderPersonalData(containerTag, product) {
     let fieldToFocus;
     fieldInputs.forEach(([name, input]) => {
       if (!fieldErrors.includes(name)) return;
-      if (name === 'email') setEmailInvalid();
+      if (name === 'email') markEmailInvalidFromApi();
       else input.setInvalid();
       fieldToFocus ||= input;
     });
