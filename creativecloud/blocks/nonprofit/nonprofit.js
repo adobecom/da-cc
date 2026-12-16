@@ -80,15 +80,36 @@ const selectedOrganizationStore = new ReactiveStore();
 
 // #region Helpers
 
+function getPercentErrorPayload(result) {
+  return result?.error || result || {};
+}
+
 function getPercentErrorString(result) {
-  return `${result.error.title}: ${result.error.message}${result.error.reasons ? ` (${result.error.reasons.join(', ')})` : ''}`;
+  const payload = getPercentErrorPayload(result);
+  return `${payload.title}: ${payload.message}${payload.reasons ? ` (${payload.reasons.join(', ')})` : ''}`;
+}
+
+const FIELD_REASON_PREFIXES = {
+  firstName: 'body.firstName',
+  lastName: 'body.lastName',
+  email: 'body.email',
+};
+
+function getFieldsFromReasons(reasons = []) {
+  return Object.entries(FIELD_REASON_PREFIXES)
+    .filter(([, prefix]) => reasons.some((reason) => reason.startsWith(prefix)))
+    .map(([field]) => field);
 }
 
 async function validatePercentResponse(response) {
   const result = await response.json();
 
   if (!response.ok) {
-    throw new Error(getPercentErrorString(result));
+    const payload = getPercentErrorPayload(result);
+    const error = new Error(getPercentErrorString(result));
+    error.code = payload.code;
+    error.reasons = payload.reasons || [];
+    throw error;
   }
 
   return result;
@@ -244,10 +265,11 @@ async function sendOrganizationData(product) {
 
     await validatePercentResponse(submissionResponse);
 
-    return true;
+    return { success: true, fieldErrors: [] };
   } catch (error) {
     window.lana?.log(`Could not send organization data: ${error}`, LANA_OPTIONS);
-    return false;
+    const fieldErrors = error.code === 'bad_request' ? getFieldsFromReasons(error.reasons) : [];
+    return { success: false, fieldErrors };
   }
 }
 
@@ -1041,25 +1063,86 @@ function renderPersonalData(containerTag, product) {
     { class: 'np-personal-data-disclaimer' },
     window.mph['nonprofit-personal-data-disclaimer'],
   );
+  const firstNameInput = firstNameTag.querySelector('input');
+  const lastNameInput = lastNameTag.querySelector('input');
   const emailInput = emailTag.querySelector('input');
+  const emailErrorTag = createTag('span', {
+    id: 'np-field-email-error',
+    class: 'np-input-error-message',
+    'aria-live': 'polite',
+    hidden: 'hidden',
+  });
+  emailInput.setAttribute('aria-describedby', emailErrorTag.id);
+  emailInput.after(emailErrorTag);
   if (hasRenewalUrlParam() && nonprofitFormData.email) {
     emailInput.setAttribute('readonly', 'readonly');
     emailInput.classList.add('np-input-readonly');
   }
   const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
+  const setEmailInvalid = () => {
+    emailInput.setInvalid();
+    emailErrorTag.textContent = (window.mph['nonprofit-invalid-email-error'] || 'Enter a valid email address, for example name@example.com.');
+    emailErrorTag.hidden = false;
+  };
+
+  const clearEmailInvalid = () => {
+    emailInput.clearInvalid();
+    emailErrorTag.textContent = '';
+    emailErrorTag.hidden = true;
+  };
+
+  let goodstackInvalidEmailValue = null;
+
+  const markEmailInvalidFromApi = () => {
+    goodstackInvalidEmailValue = emailInput.value;
+    setEmailInvalid();
+  };
+
   const validateEmail = () => {
+    if (goodstackInvalidEmailValue !== null) {
+      if (emailInput.value === goodstackInvalidEmailValue) {
+        setEmailInvalid();
+        return false;
+      }
+      goodstackInvalidEmailValue = null;
+    }
+
     const isValid = emailInput.validity.valid && emailPattern.test(emailInput.value);
     if (!isValid && emailInput.value) {
-      emailInput.setInvalid();
+      setEmailInvalid();
     } else if (isValid) {
-      emailInput.clearInvalid();
+      clearEmailInvalid();
     }
+
     return isValid;
   };
 
   emailInput.addEventListener('input', validateEmail);
   emailInput.addEventListener('blur', validateEmail);
+
+  const applyApiFieldErrors = (fieldErrors) => {
+    if (!fieldErrors?.length) return;
+
+    const fieldInputs = [
+      ['firstName', firstNameInput],
+      ['lastName', lastNameInput],
+      ['email', emailInput],
+    ];
+
+    let fieldToFocus;
+    fieldInputs.forEach(([name, input]) => {
+      if (!fieldErrors.includes(name)) return;
+      if (name === 'email') markEmailInvalidFromApi();
+      else input.setInvalid();
+      fieldToFocus ||= input;
+    });
+
+    if (fieldToFocus) {
+      if (fieldToFocus.focusField) fieldToFocus.focusField();
+      else fieldToFocus.focus();
+    }
+  };
 
   replaceURL(disclaimerTag);
   const submitTag = getSubmitTag();
@@ -1090,14 +1173,18 @@ function renderPersonalData(containerTag, product) {
 
     stepperStore.update((prev) => ({ ...prev, pending: true }));
 
-    const ok = hasRenewalUrlParam()
+    const result = hasRenewalUrlParam()
       ? await submitRenewalValidation(product)
       : await sendOrganizationData(product);
+
+    const ok = typeof result === 'boolean' ? result : result.success;
 
     if (!ok) {
       inputs.forEach((input) => {
         input.removeAttribute('disabled');
       });
+
+      if (typeof result !== 'boolean') applyApiFieldErrors(result.fieldErrors);
 
       stepperStore.update((prev) => ({ ...prev, pending: false }));
     } else {
